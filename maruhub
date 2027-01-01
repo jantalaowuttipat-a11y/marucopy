@@ -1,0 +1,79 @@
+local P,R,U,T=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService"),game:GetService("TweenService")
+local lp,g,ID=P.LocalPlayer,P.LocalPlayer:WaitForChild("PlayerGui"),"124104100177011"
+local LOGOS={"rbxassetid://"..ID,"rbxthumb://type=Asset&id="..ID.."&w=420&h=420","rbxthumb://type=Asset&id="..ID.."&w=250&h=250"}
+if g:FindFirstChild("MaruU") then g.MaruU:Destroy() end
+local fly,nc,sp,bv,bg=false,false,55
+local sg=Instance.new("ScreenGui",g); sg.Name,sg.ResetOnSpawn,sg.ZIndexBehavior="MaruU",false,Enum.ZIndexBehavior.Sibling
+
+local function tw(o,ti,pr) local x=T:Create(o,ti,pr); x:Play(); return x end
+local function cr(o,r) Instance.new("UICorner",o).CornerRadius=UDim.new(0,r or 12) end
+local function sk(o,c,t) local s=Instance.new("UIStroke",o); s.Color,s.Thickness=c,t or 1.5; return s end
+local function grad(o,c1,c2,rot) local gr=Instance.new("UIGradient",o); gr.Color=ColorSequence.new(c1,c2); gr.Rotation=rot or 35; return gr end
+
+local function applyLogo(obj)
+	obj.Image=LOGOS[1]
+	task.spawn(function()
+		for i=1,3 do
+			if not obj.Parent then return end
+			if obj.IsLoaded and obj.Image~="" then return end
+			task.wait(0.8)
+			if not obj.IsLoaded then obj.Image=LOGOS[2] end
+			task.wait(0.8)
+			if not obj.IsLoaded then obj.Image=LOGOS[3] end
+			task.wait(0.8)
+			if not obj.IsLoaded then obj.Image=LOGOS[1] end
+		end
+	end)
+end
+
+local function drag(o,h,fn)
+	local d,m,s,p=false,false
+	h.InputBegan:Connect(function(i) if i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseButton1 then d,m,s,p=true,false,i.Position,o.Position; i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then d=false end end) end end)
+	U.InputChanged:Connect(function(i) if d and (i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseMovement) then local dt=i.Position-s; if dt.Magnitude>8 then m=true end; o.Position=UDim2.new(p.X.Scale,p.X.Offset+dt.X,p.Y.Scale,p.Y.Offset+dt.Y) end end)
+	if fn then h.MouseButton1Click:Connect(function() if not m then fn() end end) end
+end
+
+local function ripple(b)
+	b.ClipsDescendants=true
+	local rp=Instance.new("Frame",b); rp.AnchorPoint=Vector2.new(0.5,0.5); rp.Position=UDim2.fromScale(0.5,0.5); rp.Size=UDim2.fromOffset(12,12); rp.BackgroundColor3=Color3.new(1,1,1); rp.BackgroundTransparency=0.55; rp.ZIndex=b.ZIndex+2; cr(rp,999)
+	tw(rp,TweenInfo.new(0.45,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=UDim2.fromScale(2.8,2.8),BackgroundTransparency=1}).Completed:Connect(function() rp:Destroy() end)
+	local sc=b:FindFirstChildOfClass("UIScale") or Instance.new("UIScale",b)
+	tw(sc,TweenInfo.new(0.09,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=0.95}).Completed:Connect(function() tw(sc,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}) end)
+end
+
+local tb=Instance.new("ImageButton",sg); tb.Size,tb.Position,tb.BackgroundColor3,tb.ScaleType=UDim2.fromOffset(74,74),UDim2.new(0,16,0.5,-150),Color3.fromRGB(14,22,38),Enum.ScaleType.Fit; cr(tb,18); local ts=sk(tb,Color3.fromRGB(56,189,248),2.5); grad(ts,Color3.fromRGB(56,189,248),Color3.fromRGB(129,140,248),45); applyLogo(tb)
+
+local w=Instance.new("Frame",sg); w.Size,w.Position,w.BackgroundColor3,w.Visible=UDim2.fromOffset(330,255),UDim2.new(0.5,-165,0.5,-127),Color3.fromRGB(9,13,24),false; cr(w,18); local ws=sk(w,Color3.fromRGB(37,99,235),2); grad(ws,Color3.fromRGB(56,189,248),Color3.fromRGB(29,78,216),120)
+local wsc=Instance.new("UIScale",w); wsc.Scale=0.85
+local top=Instance.new("Frame",w); top.Size,top.BackgroundColor3=UDim2.new(1,0,0,54),Color3.fromRGB(16,24,42); cr(top,18); grad(top,Color3.fromRGB(17,29,56),Color3.fromRGB(12,18,33),0)
+local img=Instance.new("ImageLabel",top); img.Size,img.Position,img.BackgroundColor3,img.ScaleType=UDim2.fromOffset(38,38),UDim2.fromOffset(8,8),Color3.fromRGB(10,14,23),Enum.ScaleType.Fit; cr(img,10); sk(img,Color3.fromRGB(56,189,248),1.5); applyLogo(img)
+local tl=Instance.new("TextLabel",top); tl.Size,tl.Position,tl.BackgroundTransparency,tl.Text,tl.TextXAlignment,tl.TextColor3,tl.Font,tl.TextSize=UDim2.new(1,-58,1,0),UDim2.fromOffset(54,0),1,"MaruCopy HUB",0,Color3.new(1,1,1),Enum.Font.GothamBlack,18
+
+local function btn(t,y,f)
+	local b=Instance.new("TextButton",w); b.Size,b.Position,b.BackgroundColor3,b.TextColor3,b.Font,b.TextSize,b.Text=UDim2.new(1,-24,0,52),UDim2.fromOffset(12,y),Color3.fromRGB(21,32,54),Color3.new(1,1,1),Enum.Font.GothamBold,16,t; cr(b,12); local bs=sk(b,Color3.fromRGB(59,130,246),1.2)
+	b.MouseButton1Click:Connect(function() ripple(b); f(b,bs) end); return b
+end
+local function setFly(v) fly=v; local c=lp.Character; local r,h=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid"); if bv then bv:Destroy() end; if bg then bg:Destroy() end; if h then h.PlatformStand=v end; if v and r then bv,bg=Instance.new("BodyVelocity",r),Instance.new("BodyGyro",r); bv.MaxForce,bg.MaxTorque,bg.P=Vector3.one*1e5,Vector3.one*1e5,1e4 end end
+local function tog(b,bs,v)
+	b.Text=(b.Text:split(" ")[1])..(v and " : ON" or " : OFF")
+	tw(b,TweenInfo.new(0.25,Enum.EasingStyle.Quad),{BackgroundColor3=v and Color3.fromRGB(2,132,199) or Color3.fromRGB(21,32,54)})
+	tw(bs,TweenInfo.new(0.25,Enum.EasingStyle.Quad),{Color=v and Color3.fromRGB(125,211,252) or Color3.fromRGB(59,130,246)})
+end
+btn("Fly : OFF",68,function(b,bs) setFly(not fly); tog(b,bs,fly) end)
+btn("Noclip : OFF",130,function(b,bs) nc=not nc; tog(b,bs,nc) end)
+btn("Speed : 55 (+10)",192,function(b,bs) sp=sp>=150 and 25 or sp+10; b.Text="Speed : "..sp.." (+10)"; tw(bs,TweenInfo.new(0.18),{Color=Color3.fromRGB(56,189,248)}); task.delay(0.2,function() tw(bs,TweenInfo.new(0.25),{Color=Color3.fromRGB(59,130,246)}) end) end)
+
+R.RenderStepped:Connect(function()
+	local c=lp.Character; local r,h,cam=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid"),workspace.CurrentCamera
+	if fly and r and h and bv and bg then local md,lk=h.MoveDirection,cam.CFrame.LookVector; bv.Velocity=md.Magnitude>0 and (md+Vector3.new(0,lk.Y*math.clamp(md:Dot(Vector3.new(lk.X,0,lk.Z).Unit),-1,1),0)).Unit*sp or Vector3.zero; bg.CFrame=CFrame.lookAt(r.Position,r.Position+lk) end
+	if nc and c then for _,p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end end
+end)
+
+local function vis(v)
+	ripple(tb)
+	if v then w.Visible=true; wsc.Scale=0.82; tw(w,TweenInfo.new(0.25,Enum.EasingStyle.Quart),{BackgroundTransparency=0}); tw(wsc,TweenInfo.new(0.32,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1})
+	else local x=tw(wsc,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Scale=0.85}); x.Completed:Connect(function() if not w.Visible then return end; w.Visible=false end) end
+	tw(ts,TweenInfo.new(0.25),{Color=v and Color3.fromRGB(56,189,248) or Color3.fromRGB(71,85,105)})
+end
+drag(tb,tb,function() vis(not w.Visible) end); drag(w,top)
+U.InputBegan:Connect(function(i,gp) if not gp and i.KeyCode==Enum.KeyCode.RightShift then vis(not w.Visible) end end)
