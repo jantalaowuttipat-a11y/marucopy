@@ -1,0 +1,419 @@
+-- MaruCopy HUB (Rayfield-Style UI, Blue/Dark Theme)
+-- รองรับ: Fly (บังคับตามทิศทางกล้อง/การเดิน + ปรับความเร็ว), Noclip, ลากหน้าต่าง, ปุ่มลอยเปิด/ปิดที่ลากได้
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+-- ใส่เลข Asset ID ของโลโก้ที่อัปโหลดบน Roblox แล้ว (ถ้ายังไม่มีให้เว้นว่างไว้ ระบบจะวาดตราสัญลักษณ์ M แทน)
+local LOGO_ASSET_ID = "" -- ตัวอย่าง: "rbxassetid://1234567890"
+
+local CONFIG = {
+	FlyEnabled = false,
+	FlySpeed = 55,
+	NoclipEnabled = false,
+	ToggleKey = Enum.KeyCode.RightShift,
+}
+
+-- ล้าง UI เก่าถ้ากดรันซ้ำ
+local oldGui = playerGui:FindFirstChild("MaruCopyHUB")
+if oldGui then
+	oldGui:Destroy()
+end
+
+-- ชุดสีธีมฟ้า-ดำ (อ้างอิงจากโลโก้)
+local THEME = {
+	Bg = Color3.fromRGB(10, 14, 23),
+	Panel = Color3.fromRGB(16, 23, 38),
+	Card = Color3.fromRGB(22, 32, 52),
+	Stroke = Color3.fromRGB(37, 99, 235),
+	Accent = Color3.fromRGB(14, 165, 233),
+	AccentBright = Color3.fromRGB(56, 189, 248),
+	Text = Color3.fromRGB(241, 245, 249),
+	Muted = Color3.fromRGB(148, 163, 184),
+	Off = Color3.fromRGB(30, 41, 59),
+	On = Color3.fromRGB(2, 132, 199),
+}
+
+local function makeDraggable(target, handle, onClickCallback)
+	local dragging = false
+	local moved = false
+	local activeInput = nil
+	local dragStart = Vector2.zero
+	local startPos = target.Position
+
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			moved = false
+			activeInput = input
+			dragStart = input.Position
+			startPos = target.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	handle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement then
+			activeInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == activeInput then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 8 then
+				moved = true
+			end
+			target.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	if onClickCallback then
+		handle.MouseButton1Click:Connect(function()
+			if not moved then
+				onClickCallback()
+			end
+		end)
+	end
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MaruCopyHUB"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- ปุ่มลอยเปิด/ปิดหน้าต่าง (ลากย้ายได้)
+local floatBtn = Instance.new("TextButton")
+floatBtn.Name = "FloatToggle"
+floatBtn.Size = UDim2.new(0, 134, 0, 46)
+floatBtn.Position = UDim2.new(0, 16, 0.5, -175)
+floatBtn.BackgroundColor3 = THEME.Panel
+floatBtn.Text = "  MaruCopy : ON"
+floatBtn.TextColor3 = THEME.AccentBright
+floatBtn.Font = Enum.Font.GothamBold
+floatBtn.TextSize = 14
+floatBtn.AutoButtonColor = false
+floatBtn.Parent = screenGui
+
+Instance.new("UICorner", floatBtn).CornerRadius = UDim.new(0, 12)
+local floatStroke = Instance.new("UIStroke", floatBtn)
+floatStroke.Color = THEME.Stroke
+floatStroke.Thickness = 1.5
+
+-- หน้าต่างหลักสไตล์ Rayfield
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 340, 0, 290)
+mainFrame.Position = UDim2.new(0.5, -170, 0.5, -145)
+mainFrame.BackgroundColor3 = THEME.Bg
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 14)
+local mainStroke = Instance.new("UIStroke", mainFrame)
+mainStroke.Color = THEME.Stroke
+mainStroke.Thickness = 1.5
+
+-- แถบหัวด้านบน (ลากย้ายหน้าต่างได้)
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 56)
+topBar.BackgroundColor3 = THEME.Panel
+topBar.BorderSizePixel = 0
+topBar.Parent = mainFrame
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 14)
+
+-- โลโก้ (ใช้ Asset ID ถ้าใส่ไว้ หรือ fallback เป็นกรอบตราสัญลักษณ์ M)
+local logoHolder = Instance.new("Frame")
+logoHolder.Size = UDim2.new(0, 40, 0, 40)
+logoHolder.Position = UDim2.new(0, 12, 0, 8)
+logoHolder.BackgroundColor3 = THEME.Bg
+logoHolder.Parent = topBar
+Instance.new("UICorner", logoHolder).CornerRadius = UDim.new(0, 8)
+local logoStroke = Instance.new("UIStroke", logoHolder)
+logoStroke.Color = THEME.AccentBright
+logoStroke.Thickness = 1.2
+
+if LOGO_ASSET_ID ~= "" then
+	local logoImg = Instance.new("ImageLabel")
+	logoImg.Size = UDim2.new(1, -4, 1, -4)
+	logoImg.Position = UDim2.new(0, 2, 0, 2)
+	logoImg.BackgroundTransparency = 1
+	logoImg.Image = LOGO_ASSET_ID
+	logoImg.ScaleType = Enum.ScaleType.Fit
+	logoImg.Parent = logoHolder
+else
+	local fallbackLogo = Instance.new("TextLabel")
+	fallbackLogo.Size = UDim2.new(1, 0, 1, 0)
+	fallbackLogo.BackgroundTransparency = 1
+	fallbackLogo.Text = "M"
+	fallbackLogo.TextColor3 = THEME.AccentBright
+	fallbackLogo.Font = Enum.Font.GothamBlack
+	fallbackLogo.TextSize = 20
+	fallbackLogo.Parent = logoHolder
+end
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -110, 0, 24)
+titleLbl.Position = UDim2.new(0, 60, 0, 8)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "MaruCopy HUB"
+titleLbl.TextColor3 = THEME.Text
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextSize = 16
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Parent = topBar
+
+local subLbl = Instance.new("TextLabel")
+subLbl.Size = UDim2.new(1, -110, 0, 18)
+subLbl.Position = UDim2.new(0, 60, 0, 31)
+subLbl.BackgroundTransparency = 1
+subLbl.Text = "Rayfield Style • Blue/Dark"
+subLbl.TextColor3 = THEME.AccentBright
+subLbl.Font = Enum.Font.Gotham
+subLbl.TextSize = 11
+subLbl.TextXAlignment = Enum.TextXAlignment.Left
+subLbl.Parent = topBar
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 34, 0, 34)
+closeBtn.Position = UDim2.new(1, -44, 0, 11)
+closeBtn.BackgroundColor3 = THEME.Card
+closeBtn.Text = "X"
+closeBtn.TextColor3 = THEME.Text
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.Parent = topBar
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+
+-- พื้นที่การ์ดฟังก์ชัน
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -24, 1, -72)
+content.Position = UDim2.new(0, 12, 0, 64)
+content.BackgroundTransparency = 1
+content.Parent = mainFrame
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 10)
+layout.Parent = content
+
+local function createToggleCard(labelText, onToggle)
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, 0, 0, 56)
+	card.BackgroundColor3 = THEME.Card
+	card.Parent = content
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+	local stroke = Instance.new("UIStroke", card)
+	stroke.Color = Color3.fromRGB(30, 58, 138)
+	stroke.Thickness = 1
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -110, 1, 0)
+	lbl.Position = UDim2.new(0, 14, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = THEME.Text
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 14
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = card
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 82, 0, 36)
+	btn.Position = UDim2.new(1, -94, 0.5, -18)
+	btn.BackgroundColor3 = THEME.Off
+	btn.Text = "OFF"
+	btn.TextColor3 = THEME.Text
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.Parent = card
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+	local state = false
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.Text = state and "ON" or "OFF"
+		btn.BackgroundColor3 = state and THEME.On or THEME.Off
+		onToggle(state)
+	end)
+end
+
+-- การ์ดปรับความเร็วบิน (- / +)
+local speedCard = Instance.new("Frame")
+speedCard.Size = UDim2.new(1, 0, 0, 74)
+speedCard.BackgroundColor3 = THEME.Card
+speedCard.Parent = content
+Instance.new("UICorner", speedCard).CornerRadius = UDim.new(0, 10)
+
+local speedTitle = Instance.new("TextLabel")
+speedTitle.Size = UDim2.new(1, -24, 0, 24)
+speedTitle.Position = UDim2.new(0, 14, 0, 8)
+speedTitle.BackgroundTransparency = 1
+speedTitle.Text = "Fly Speed: " .. tostring(CONFIG.FlySpeed)
+speedTitle.TextColor3 = THEME.Text
+speedTitle.Font = Enum.Font.GothamSemibold
+speedTitle.TextSize = 14
+speedTitle.TextXAlignment = Enum.TextXAlignment.Left
+speedTitle.Parent = speedCard
+
+local minusBtn = Instance.new("TextButton")
+minusBtn.Size = UDim2.new(0, 68, 0, 30)
+minusBtn.Position = UDim2.new(0, 14, 0, 36)
+minusBtn.BackgroundColor3 = THEME.Panel
+minusBtn.Text = "- 10"
+minusBtn.TextColor3 = THEME.AccentBright
+minusBtn.Font = Enum.Font.GothamBold
+minusBtn.TextSize = 13
+minusBtn.Parent = speedCard
+Instance.new("UICorner", minusBtn).CornerRadius = UDim.new(0, 8)
+
+local plusBtn = Instance.new("TextButton")
+plusBtn.Size = UDim2.new(0, 68, 0, 30)
+plusBtn.Position = UDim2.new(0, 92, 0, 36)
+plusBtn.BackgroundColor3 = THEME.Panel
+plusBtn.Text = "+ 10"
+plusBtn.TextColor3 = THEME.AccentBright
+plusBtn.Font = Enum.Font.GothamBold
+plusBtn.TextSize = 13
+plusBtn.Parent = speedCard
+Instance.new("UICorner", plusBtn).CornerRadius = UDim.new(0, 8)
+
+local function setFlySpeed(newSpeed)
+	CONFIG.FlySpeed = math.clamp(newSpeed, 10, 250)
+	speedTitle.Text = "Fly Speed: " .. tostring(CONFIG.FlySpeed)
+end
+
+minusBtn.MouseButton1Click:Connect(function()
+	setFlySpeed(CONFIG.FlySpeed - 10)
+end)
+
+plusBtn.MouseButton1Click:Connect(function()
+	setFlySpeed(CONFIG.FlySpeed + 10)
+end)
+
+-- ระบบบิน (Fly) บังคับตามทิศทางการเดิน/จอยสติ๊กและกล้อง
+local bodyVelocity
+local bodyGyro
+
+local function stopFly()
+	CONFIG.FlyEnabled = false
+	if bodyVelocity then bodyVelocity:Destroy() bodyVelocity = nil end
+	if bodyGyro then bodyGyro:Destroy() bodyGyro = nil end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = false
+	end
+end
+
+local function startFly()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum then return end
+
+	stopFly()
+	CONFIG.FlyEnabled = true
+	hum.PlatformStand = true
+
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+	bodyVelocity.Velocity = Vector3.zero
+	bodyVelocity.Parent = root
+
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+	bodyGyro.P = 1e4
+	bodyGyro.CFrame = root.CFrame
+	bodyGyro.Parent = root
+end
+
+createToggleCard("Fly (Move + Camera)", function(enabled)
+	if enabled then
+		startFly()
+	else
+		stopFly()
+	end
+end)
+
+createToggleCard("Noclip (เดินทะลุกำแพง)", function(enabled)
+	CONFIG.NoclipEnabled = enabled
+end)
+
+-- ลูปอัปเดต Fly และ Noclip
+RunService.RenderStepped:Connect(function()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if CONFIG.FlyEnabled and root and hum and bodyVelocity and bodyGyro then
+		camera = workspace.CurrentCamera
+		local moveDir = hum.MoveDirection -- รองรับทั้ง WASD และจอยสติ๊กมือถือ
+		local camLook = camera.CFrame.LookVector
+
+		if moveDir.Magnitude > 0 then
+			-- ผสมทิศทางเดินกับมุมก้ม-เงยของกล้อง เพื่อให้บังคับขึ้น/ลงได้ตามการเดินและมุมมอง
+			local forwardAmount = math.clamp(moveDir:Dot(Vector3.new(camLook.X, 0, camLook.Z).Unit), -1, 1)
+			local dir = (moveDir + Vector3.new(0, camLook.Y * forwardAmount, 0)).Unit
+			bodyVelocity.Velocity = dir * CONFIG.FlySpeed
+		else
+			bodyVelocity.Velocity = Vector3.zero
+		end
+
+		bodyGyro.CFrame = CFrame.lookAt(root.Position, root.Position + camLook)
+	end
+
+	if CONFIG.NoclipEnabled and char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
+end)
+
+-- เปิด/ปิดหน้าต่าง
+local function setMenuVisible(visible)
+	mainFrame.Visible = visible
+	floatBtn.Text = visible and "  MaruCopy : ON" or "  MaruCopy : OFF"
+end
+
+closeBtn.MouseButton1Click:Connect(function()
+	setMenuVisible(false)
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == CONFIG.ToggleKey then
+		setMenuVisible(not mainFrame.Visible)
+	end
+end)
+
+-- ผูกระบบลากให้ทั้งปุ่มลอยและหน้าต่างหลัก
+makeDraggable(floatBtn, floatBtn, function()
+	setMenuVisible(not mainFrame.Visible)
+end)
+makeDraggable(mainFrame, topBar)
+
+player.CharacterAdded:Connect(function()
+	task.wait(0.3)
+	if CONFIG.FlyEnabled then
+		startFly()
+	end
+end)
