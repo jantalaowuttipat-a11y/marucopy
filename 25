@@ -1,0 +1,274 @@
+local P,R,U,T,TS=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService"),game:GetService("TweenService"),game:GetService("TeleportService")
+local lp,g,ID=P.LocalPlayer,P.LocalPlayer:WaitForChild("PlayerGui"),"124104100177011"
+local LOGOS={"rbxassetid://"..ID,"rbxthumb://type=Asset&id="..ID.."&w=420&h=420","rbxthumb://type=Asset&id="..ID.."&w=250&h=250"}
+if g:FindFirstChild("MaruU") then g.MaruU:Destroy() end
+local fly,nc,sp,bv,bg,autoPlat,platPart=false,false,55,nil,nil,false,nil
+local sg=Instance.new("ScreenGui",g); sg.Name,sg.ResetOnSpawn,sg.ZIndexBehavior="MaruU",false,Enum.ZIndexBehavior.Sibling
+
+local function tw(o,ti,pr) local x=T:Create(o,ti,pr); x:Play(); return x end
+local function cr(o,r) Instance.new("UIConner",o).CornerRadius=UDim.new(0,r or 8) end
+local function sk(o,c,t) local s=Instance.new("UIStroke",o); s.Color,s.Thickness=c,t or 1; return s end
+
+local function applyLogo(obj)
+	obj.Image=LOGOS[1]
+	task.spawn(function()
+		for _=1,3 do
+			if not obj.Parent then return end
+			if obj.IsLoaded and obj.Image~="" then return end
+			task.wait(0.8); if not obj.IsLoaded then obj.Image=LOGOS[2] end
+			task.wait(0.8); if not obj.IsLoaded then obj.Image=LOGOS[3] end
+			task.wait(0.8); if not obj.IsLoaded then obj.Image=LOGOS[1] end
+		end
+	end)
+end
+
+local function drag(o,h,fn)
+	local d,m,s,p=false,false
+	h.InputBegan:Connect(function(i) if i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseButton1 then d,m,s,p=true,false,i.Position,o.Position; i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then d=false end end) end end)
+	U.InputChanged:Connect(function(i) if d and (i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseMovement) then local dt=i.Position-s; if dt.Magnitude>8 then m=true end; o.Position=UDim2.new(p.X.Scale,p.X.Offset+dt.X,p.Y.Scale,p.Y.Offset+dt.Y) end end)
+	if fn then h.MouseButton1Click:Connect(function() if not m then fn() end end) end
+end
+
+local function ripple(b)
+	b.ClipsDescendants=true
+	local rp=Instance.new("Frame",b); rp.AnchorPoint,rp.Position,rp.Size,rp.BackgroundColor3,rp.BackgroundTransparency,rp.ZIndex=Vector2.new(0.5,0.5),UDim2.fromScale(0.5,0.5),UDim2.fromOffset(10,10),Color3.new(1,1,1),0.65,b.ZIndex+3; cr(rp,999)
+	tw(rp,TweenInfo.new(0.35,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=UDim2.fromScale(2.6,2.6),BackgroundTransparency=1}).Completed:Connect(function() rp:Destroy() end)
+	local sc=b:FindFirstChildOfClass("UIScale") or Instance.new("UIScale",b)
+	tw(sc,TweenInfo.new(0.08,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=0.95}).Completed:Connect(function() tw(sc,TweenInfo.new(0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}) end)
+end
+
+local tb=Instance.new("ImageButton",sg); tb.Size,tb.Position,tb.BackgroundColor3,tb.ScaleType=UDim2.fromOffset(54,54),UDim2.new(0,14,0.5,-245),Color3.fromRGB(16,20,27),Enum.ScaleType.Fit; cr(tb,10); local ts=sk(tb,Color3.fromRGB(56,189,248),1.8); applyLogo(tb)
+
+local w=Instance.new("Frame",sg); w.Size,w.Position,w.BackgroundColor3,w.Visible=UDim2.fromOffset(640,390),UDim2.new(0.5,-320,0.5,-195),Color3.fromRGB(12,15,21),false; cr(w,10); sk(w,Color3.fromRGB(45,55,72),1.4)
+local wsc=Instance.new("UIScale",w); wsc.Scale=0.9
+
+local top=Instance.new("Frame",w); top.Size,top.BackgroundColor3=UDim2.new(1,0,0,46),Color3.fromRGB(18,22,30); cr(top,10); sk(top,Color3.fromRGB(36,44,58),1)
+local logoBox=Instance.new("ImageButton",top); logoBox.Size,logoBox.Position,logoBox.BackgroundColor3,logoBox.ScaleType=UDim2.fromOffset(34,34),UDim2.fromOffset(8,6),Color3.fromRGB(12,15,21),Enum.ScaleType.Fit; cr(logoBox,8); applyLogo(logoBox)
+
+local tabNames={"สถานะหลัก","ทั่วไป","การเคลื่อนที่","คิวทั้งเซิฟ"}
+local tabs,pages={},{}
+local tabBar=Instance.new("Frame",top); tabBar.Size,tabBar.Position,tabBar.BackgroundTransparency=UDim2.new(1,-56,1,-10),UDim2.fromOffset(50,5),1
+local tl=Instance.new("UIListLayout",tabBar); tl.FillDirection,tl.Padding,tl.VerticalAlignment=Enum.FillDirection.Horizontal,UDim.new(0,8),Enum.VerticalAlignment.Center
+
+local body=Instance.new("Frame",w); body.Size,body.Position,body.BackgroundTransparency=UDim2.new(1,-20,1,-62),UDim2.fromOffset(10,54),1
+
+local function card(parent,x,y,sx,sy,title)
+	local f=Instance.new("Frame",parent); f.Size,f.Position,f.BackgroundColor3=UDim2.new(sx,-6,sy,-6),UDim2.new(x,3,y,3),Color3.fromRGB(17,21,29); cr(f,8); sk(f,Color3.fromRGB(38,46,60),1)
+	local h=Instance.new("Frame",f); h.Size,h.BackgroundColor3=UDim2.new(1,0,0,28),Color3.fromRGB(23,28,38); cr(h,8)
+	local t=Instance.new("TextLabel",h); t.Size,t.Position,t.BackgroundTransparency,t.Text,t.TextColor3,t.Font,t.TextSize=UDim2.new(1,0,1,0),UDim2.new(),1,title,Color3.fromRGB(226,232,240),Enum.Font.GothamBold,12
+	return f
+end
+
+local function makeToggle(parent,y,label,init,cb)
+	local row=Instance.new("TextButton",parent); row.Size,row.Position,row.BackgroundColor3,row.Text,row.AutoButtonColor=UDim2.new(1,-16,0,40),UDim2.fromOffset(8,y),Color3.fromRGB(24,30,40),"",false; cr(row,6); sk(row,Color3.fromRGB(46,56,74),1)
+	local lb=Instance.new("TextLabel",row); lb.Size,lb.Position,lb.BackgroundTransparency,lb.Text,lb.TextXAlignment,lb.TextColor3,lb.Font,lb.TextSize=UDim2.new(1,-52,1,0),UDim2.fromOffset(12,0),1,label,0,Color3.fromRGB(226,232,240),Enum.Font.GothamMedium,13
+	local circle=Instance.new("Frame",row); circle.Size,circle.Position,circle.BackgroundColor3=UDim2.fromOffset(24,24),UDim2.new(1,-34,0.5,-12),init and Color3.fromRGB(37,99,235) or Color3.fromRGB(51,65,85); cr(circle,999); sk(circle,Color3.fromRGB(148,163,184),1.2)
+	local chk=Instance.new("TextLabel",circle); chk.Size,chk.BackgroundTransparency,chk.Text,chk.TextColor3,chk.Font,chk.TextSize=UDim2.fromScale(1,1),1,init and "✓" or "",Color3.new(1,1,1),Enum.Font.GothamBold,14
+	local state=init
+	local function set(v)
+		state=v
+		tw(circle,TweenInfo.new(0.18),{BackgroundColor3=v and Color3.fromRGB(37,99,235) or Color3.fromRGB(51,65,85)})
+		tw(row,TweenInfo.new(0.18),{BackgroundColor3=v and Color3.fromRGB(28,38,56) or Color3.fromRGB(24,30,40)})
+		chk.Text=v and "✓" or ""
+		if cb then cb(v) end
+	end
+	row.MouseButton1Click:Connect(function() ripple(row); set(not state) end)
+	return row,set
+end
+
+local function setFly(v)
+	fly=v
+	local c=lp.Character; local r,h=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")
+	if bv then bv:Destroy(); bv=nil end; if bg then bg:Destroy(); bg=nil end
+	if h then h.PlatformStand=v end
+	if v and r then bv,bg=Instance.new("BodyVelocity",r),Instance.new("BodyGyro",r); bv.MaxForce,bg.MaxTorque,bg.P=Vector3.one*1e5,Vector3.one*1e5,1e4 end
+end
+
+local function setAutoPlat(v)
+	autoPlat=v
+	if not v and platPart then platPart:Destroy(); platPart=nil end
+end
+
+local p1=Instance.new("Frame",body); p1.Size,p1.BackgroundTransparency=UDim2.fromScale(1,1),1; pages[1]=p1
+local cLeft=card(p1,0,0,0.52,1,"ควบคุมการเคลื่อนที่")
+local _,setFlyUI=makeToggle(cLeft,38,"โหมดบิน (Fly)",false,function(v) setFly(v) end)
+local _,setNcUI=makeToggle(cLeft,88,"ทะลุกำแพง (Noclip)",false,function(v) nc=v end)
+local spRow=Instance.new("TextButton",cLeft); spRow.Size,spRow.Position,spRow.BackgroundColor3,spRow.Text=UDim2.new(1,-16,0,40),UDim2.fromOffset(8,138),Color3.fromRGB(24,30,40),""; cr(spRow,6); sk(spRow,Color3.fromRGB(46,56,74),1)
+local spLb=Instance.new("TextLabel",spRow); spLb.Size,spLb.Position,spLb.BackgroundTransparency,spLb.Text,spLb.TextXAlignment,spLb.TextColor3,spLb.Font,spLb.TextSize=UDim2.new(1,-100,1,0),UDim2.fromOffset(12,0),1,"เพิ่มความเร็ว (+10)",0,Color3.fromRGB(226,232,240),Enum.Font.GothamMedium,13
+local spVal=Instance.new("TextLabel",spRow); spVal.Size,spVal.Position,spVal.BackgroundTransparency,spVal.Text,spVal.TextXAlignment,spVal.TextColor3,spVal.Font,spVal.TextSize=UDim2.fromOffset(80,1,0),UDim2.new(1,-92,0,0),1,"55",1,Color3.fromRGB(96,165,250),Enum.Font.GothamBold,13
+spRow.MouseButton1Click:Connect(function() ripple(spRow); sp=sp>=150 and 25 or sp+10; spVal.Text=tostring(sp) end)
+
+local cRight=card(p1,0.52,0,0.48,0.56,"ปรับความเร็ว")
+local slLb=Instance.new("TextLabel",cRight); slLb.Size,slLb.Position,slLb.BackgroundTransparency,slLb.Text,slLb.TextXAlignment,slLb.TextColor3,slLb.Font,slLb.TextSize=UDim2.new(1,-70,0,24),UDim2.fromOffset(10,36),1,"ความเร็วบิน / เคลื่อนที่",0,Color3.fromRGB(203,213,225),Enum.Font.GothamMedium,12
+local slNum=Instance.new("TextLabel",cRight); slNum.Size,slNum.Position,slNum.BackgroundTransparency,slNum.Text,slNum.TextXAlignment,slNum.TextColor3,slNum.Font,slNum.TextSize=UDim2.fromOffset(50,24),UDim2.new(1,-60,0,36),1,"55",1,Color3.fromRGB(248,250,252),Enum.Font.GothamBold,12
+local bar=Instance.new("Frame",cRight); bar.Size,bar.Position,bar.BackgroundColor3=UDim2.new(1,-24,0,8),UDim2.fromOffset(12,68),Color3.fromRGB(30,41,59); cr(bar,999)
+local fill=Instance.new("Frame",bar); fill.Size,fill.BackgroundColor3=UDim2.new(0.24,0,1,0),Color3.fromRGB(37,99,235); cr(fill,999)
+local knob=Instance.new("TextButton",bar); knob.Size,knob.AnchorPoint,knob.Position,knob.BackgroundColor3,knob.Text=UDim2.fromOffset(18,18),Vector2.new(0.5,0.5),UDim2.new(0.24,0,0.5,0),Color3.fromRGB(226,232,240),""; cr(knob,999)
+local sliding=false
+local function setSlider(alpha)
+	alpha=math.clamp(alpha,0,1)
+	sp=math.floor(25+alpha*125)
+	fill.Size=UDim2.new(alpha,0,1,0); knob.Position=UDim2.new(alpha,0,0.5,0)
+	slNum.Text=tostring(sp); spVal.Text=tostring(sp)
+end
+knob.InputBegan:Connect(function(i) if i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseButton1 then sliding=true end end)
+U.InputEnded:Connect(function(i) if i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseButton1 then sliding=false end end)
+U.InputChanged:Connect(function(i) if sliding and (i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseMovement) then setSlider((i.Position.X-bar.AbsolutePosition.X)/bar.AbsoluteSize.X) end end)
+local _,setPlatUI=makeToggle(cRight,92,"พื้นรองรับอัตโนมัติ",false,function(v) setAutoPlat(v) end)
+
+local cBottom=card(p1,0.52,0.56,0.48,0.44,"ปุ่มลัด")
+local resetBtn=Instance.new("TextButton",cBottom); resetBtn.Size,resetBtn.Position,resetBtn.BackgroundColor3,resetBtn.Text,resetBtn.TextColor3,resetBtn.Font,resetBtn.TextSize=UDim2.new(1,-16,0,42),UDim2.fromOffset(8,38),Color3.fromRGB(30,41,59),"รีเซ็ตบิน ทะลุ และพื้น",Color3.fromRGB(248,250,252),Enum.Font.GothamBold,13; cr(resetBtn,6); sk(resetBtn,Color3.fromRGB(71,85,105),1)
+resetBtn.MouseButton1Click:Connect(function() ripple(resetBtn); setFlyUI(false); setNcUI(false); setPlatUI(false); setSlider(0.24) end)
+
+local p2=Instance.new("Frame",body); p2.Size,p2.BackgroundTransparency,p2.Visible=UDim2.fromScale(1,1),1,false; pages[2]=p2
+local cGen=card(p2,0,0,1,1,"ตั้งค่าทั่วไป")
+makeToggle(cGen,44,"เปิดใช้งานโหมดช่วยทั่วไป",false)
+makeToggle(cGen,94,"ซ่อนปุ่มลอยเมื่อเปิดหน้าต่าง",false)
+
+local p3=Instance.new("Frame",body); p3.Size,p3.BackgroundTransparency,p3.Visible=UDim2.fromScale(1,1),1,false; pages[3]=p3
+local cMov=card(p3,0,0,1,1,"การเคลื่อนที่เพิ่มเติม")
+local _,setFly3=makeToggle(cMov,44,"โหมดบิน (Fly)",false,function(v) setFly(v); setFlyUI(v) end)
+local _,setNc3=makeToggle(cMov,94,"ทะลุกำแพง (Noclip)",false,function(v) nc=v; setNcUI(v) end)
+local _,setPl3=makeToggle(cMov,144,"พื้นรองรับอัตโนมัติ",false,function(v) setAutoPlat(v); setPlatUI(v) end)
+
+local p4=Instance.new("Frame",body); p4.Size,p4.BackgroundTransparency,p4.Visible=UDim2.fromScale(1,1),1,false; pages[4]=p4
+local cQueueLeft=card(p4,0,0,0.54,1,"คิวผู้เล่นทั้งเซิร์ฟเวอร์")
+local qStatus=Instance.new("TextLabel",cQueueLeft); qStatus.Size,qStatus.Position,qStatus.BackgroundTransparency,qStatus.Text,qStatus.TextXAlignment,qStatus.TextColor3,qStatus.Font,qStatus.TextSize=UDim2.new(1,-16,0,26),UDim2.fromOffset(10,34),1,"สถานะคิว: หยุดอยู่",0,Color3.fromRGB(148,163,184),Enum.Font.GothamBold,12
+local qCount=Instance.new("TextLabel",cQueueLeft); qCount.Size,qCount.Position,qCount.BackgroundTransparency,qCount.Text,qCount.TextXAlignment,qCount.TextColor3,qCount.Font,qCount.TextSize=UDim2.new(1,-16,0,22),UDim2.fromOffset(10,58),1,"ผู้เล่นในคิว: 0 คน",0,Color3.fromRGB(96,165,250),Enum.Font.GothamBold,12
+
+local qList=Instance.new("ScrollingFrame",cQueueLeft); qList.Size,qList.Position,qList.BackgroundColor3,qList.ScrollBarThickness,qList.BorderSizePixel=UDim2.new(1,-16,1,-134),UDim2.fromOffset(8,84),Color3.fromRGB(13,17,24),4,0; cr(qList,6); sk(qList,Color3.fromRGB(40,50,66),1)
+local qLayout=Instance.new("UIListLayout",qList); qLayout.Padding=UDim.new(0,4)
+
+local qClearBtn=Instance.new("TextButton",cQueueLeft); qClearBtn.Size,qClearBtn.BackgroundColor3,qClearBtn.Text,qClearBtn.TextColor3,qClearBtn.Font,qClearBtn.TextSize=UDim2.new(1,-16,0,36),Color3.fromRGB(30,41,59),"ล้างคิวทั้งหมด",Color3.fromRGB(248,250,252),Enum.Font.GothamBold,12; cr(qClearBtn,6)
+qClearBtn.Position=UDim2.new(0,8,1,-44)
+
+local cQueueRight=card(p4,0.54,0,0.46,1,"ควบคุมคิว (จำกัดฝั่ง Client)")
+local queue,qRunning,qIndex,qPaused,localHide={},false,1,false,false
+local hiddenChars={}
+
+local function setCharacterHidden(pl,hide)
+	local char=pl and pl.Character
+	if not char then return end
+	for _,d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if hide then
+				if hiddenChars[d]==nil then hiddenChars[d]=d.LocalTransparencyModifier end
+				d.LocalTransparencyModifier=1
+			elseif hiddenChars[d]~=nil then
+				d.LocalTransparencyModifier=hiddenChars[d]
+			end
+		elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+			d.Enabled=not hide
+		end
+	end
+end
+
+local function tryBumpTarget(target)
+	local tRoot=target and target.Parent and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+	local myRoot=lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+	if not tRoot or not myRoot then return end
+	local oldVel=myRoot.AssemblyLinearVelocity
+	myRoot.CFrame=tRoot.CFrame*CFrame.new(0,0,2.5)
+	myRoot.AssemblyLinearVelocity=(tRoot.CFrame.LookVector+Vector3.new(0,0.35,0)).Unit*160
+	task.wait(0.18)
+	myRoot.AssemblyLinearVelocity=oldVel
+end
+
+local function rebuildQueueUI()
+	for _,ch in ipairs(qList:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
+	for i,pl in ipairs(queue) do
+		local row=Instance.new("Frame",qList); row.Size,row.BackgroundColor3=UDim2.new(1,-8,0,28),Color3.fromRGB(24,30,40); cr(row,5)
+		local lb=Instance.new("TextLabel",row); lb.Size,lb.Position,lb.BackgroundTransparency,lb.Text,lb.TextXAlignment,lb.TextColor3,lb.Font,lb.TextSize=UDim2.new(1,-12,1,0),UDim2.fromOffset(8,0),1,i..". "..pl.DisplayName.." (@"..pl.Name..")",0,Color3.fromRGB(226,232,240),Enum.Font.GothamMedium,11
+	end
+	qList.CanvasSize=UDim2.fromOffset(0,math.max(0,#queue*32))
+	qCount.Text="ผู้เล่นในคิว: "..#queue.." คน"
+end
+
+local function buildServerQueue()
+	queue={}
+	for _,pl in ipairs(P:GetPlayers()) do
+		if pl~=lp then table.insert(queue,pl) end
+	end
+	qIndex=1
+	rebuildQueueUI()
+end
+
+local function makeQBtn(txt,y,col,cb)
+	local b=Instance.new("TextButton",cQueueRight); b.Size,b.Position,b.BackgroundColor3,b.Text,b.TextColor3,b.Font,b.TextSize=UDim2.new(1,-16,0,34),UDim2.fromOffset(8,y),col,txt,Color3.new(1,1,1),Enum.Font.GothamBold,11; cr(b,6)
+	b.MouseButton1Click:Connect(function() ripple(b); cb(b) end)
+	return b
+end
+
+makeQBtn("ดึงรายชื่อทั้งเซิร์ฟเข้าคิว",36,Color3.fromRGB(37,99,235),function() buildServerQueue(); qStatus.Text="สถานะคิว: โหลดรายชื่อแล้ว" end)
+makeQBtn("เริ่มวนคิว + ลองชน/ดีด",75,Color3.fromRGB(2,132,199),function(b)
+	if #queue==0 then buildServerQueue() end
+	qPaused=false
+	if qRunning then return end
+	qRunning=true; b.Text="กำลังวนคิว..."
+	task.spawn(function()
+		while qRunning and qIndex<=#queue do
+			if qPaused then qStatus.Text="สถานะคิว: พักชั่วคราว"; task.wait(0.25); continue end
+			local target=queue[qIndex]
+			if target and target.Parent then
+				qStatus.Text="ลองชน: "..target.DisplayName.." ("..qIndex.."/"..#queue..")"
+				tryBumpTarget(target)
+			end
+			qIndex+=1
+			task.wait(0.9)
+		end
+		qRunning=false; b.Text="เริ่มวนคิว + ลองชน/ดีด"; qStatus.Text="สถานะคิว: ครบคิวแล้ว"
+	end)
+end)
+makeQBtn("แตะเตะคนอื่น (ทำไม่ได้ใน Client)",114,Color3.fromRGB(127,29,29),function()
+	qStatus.Text="แจ้งเตือน: Client เตะคนอื่นไม่ได้"
+end)
+makeQBtn("ซ่อนเป้าในจอเรา: ปิด",153,Color3.fromRGB(51,65,85),function(b)
+	localHide=not localHide
+	b.Text=localHide and "ซ่อนเป้าในจอเรา: เปิด" or "ซ่อนเป้าในจอเรา: ปิด"
+	b.BackgroundColor3=localHide and Color3.fromRGB(2,132,199) or Color3.fromRGB(51,65,85)
+	for _,pl in ipairs(P:GetPlayers()) do if pl~=lp then setCharacterHidden(pl,localHide) end end
+end)
+makeQBtn("พัก / ข้ามคนถัดไป",192,Color3.fromRGB(30,41,59),function() qPaused=not qPaused; if not qPaused then qIndex=math.min(#queue+1,qIndex+1) end end)
+makeQBtn("ย้ายเซิร์ฟเวอร์ใหม่ (Hop)",231,Color3.fromRGB(15,118,110),function()
+	qStatus.Text="สถานะคิว: กำลังย้ายเซิร์ฟ..."
+	pcall(function() TS:Teleport(game.PlaceId,lp) end)
+end)
+qClearBtn.MouseButton1Click:Connect(function() ripple(qClearBtn); qRunning=false; qPaused=false; queue={}; qIndex=1; rebuildQueueUI(); qStatus.Text="สถานะคิว: ล้างแล้ว" end)
+buildServerQueue()
+
+local function switchTab(idx)
+	for i,b in ipairs(tabs) do
+		local active=(i==idx)
+		pages[i].Visible=active
+		tw(b,TweenInfo.new(0.18),{BackgroundColor3=active and Color3.fromRGB(37,99,235) or Color3.fromRGB(24,30,40),TextColor3=active and Color3.new(1,1,1) or Color3.fromRGB(180,190,205)})
+	end
+end
+
+for i,name in ipairs(tabNames) do
+	local b=Instance.new("TextButton",tabBar); b.Size,b.BackgroundColor3,b.Text,b.Font,b.TextSize=UDim2.fromOffset(118,32),Color3.fromRGB(24,30,40),name,Enum.Font.GothamBold,12; cr(b,7); sk(b,Color3.fromRGB(55,65,85),1)
+	b.MouseButton1Click:Connect(function() ripple(b); switchTab(i) end)
+	tabs[i]=b
+end
+switchTab(1)
+
+R.RenderStepped:Connect(function()
+	local c=lp.Character; local r,h,cam=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid"),workspace.CurrentCamera
+	if fly and r and h and bv and bg then local md,lk=h.MoveDirection,cam.CFrame.LookVector; bv.Velocity=md.Magnitude>0 and (md+Vector3.new(0,lk.Y*math.clamp(md:Dot(Vector3.new(lk.X,0,lk.Z).Unit),-1,1),0)).Unit*sp or Vector3.zero; bg.CFrame=CFrame.lookAt(r.Position,r.Position+lk) end
+	if nc and c then for _,p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end end
+	if autoPlat and r then
+		if not platPart then platPart=Instance.new("Part"); platPart.Size,platPart.Anchored,platPart.Transparency,platPart.Material=Vector3.new(8,1,8),true,0.6,Enum.Material.Neon; platPart.Color=Color3.fromRGB(37,99,235); platPart.Parent=workspace end
+		platPart.Position=r.Position-Vector3.new(0,3.6,0)
+	elseif platPart then platPart:Destroy(); platPart=nil end
+end)
+
+local function vis(v)
+	ripple(tb)
+	if v then w.Visible=true; wsc.Scale=0.88; tw(wsc,TweenInfo.new(0.26,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1})
+	else local x=tw(wsc,TweenInfo.new(0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Scale=0.9}); x.Completed:Connect(function() if not w.Visible then return end; w.Visible=false end) end
+	tw(ts,TweenInfo.new(0.2),{Color=v and Color3.fromRGB(56,189,248) or Color3.fromRGB(71,85,105)})
+end
+
+drag(tb,tb,function() vis(not w.Visible) end)
+drag(w,top)
+logoBox.MouseButton1Click:Connect(function() vis(false) end)
+U.InputBegan:Connect(function(i,gp) if not gp and i.KeyCode==Enum.KeyCode.RightShift then vis(not w.Visible) end end)
