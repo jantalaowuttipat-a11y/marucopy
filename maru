@@ -1,0 +1,32 @@
+local P,R,U=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService")
+local lp,g,LOGO=P.LocalPlayer,P.LocalPlayer:WaitForChild("PlayerGui"),"rbxassetid://124104100177011"
+if g:FindFirstChild("MaruU") then g.MaruU:Destroy() end
+local fly,nc,sp,bv,bg=false,false,55
+local sg=Instance.new("ScreenGui",g); sg.Name,sg.ResetOnSpawn="MaruU",false
+local function cr(o,r) Instance.new("UICorner",o).CornerRadius=UDim.new(0,r or 8) end
+local function sk(o,c,t) local s=Instance.new("UIStroke",o); s.Color,s.Thickness=c,t or 1; return s end
+local function drag(o,h,fn)
+	local d,m,s,p=false,false
+	h.InputBegan:Connect(function(i) if i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseButton1 then d,m,s,p=true,false,i.Position,o.Position; i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then d=false end end) end end)
+	U.InputChanged:Connect(function(i) if d and (i.UserInputType.Name:find("Touch") or i.UserInputType==Enum.UserInputType.MouseMovement) then local dt=i.Position-s; if dt.Magnitude>8 then m=true end; o.Position=UDim2.new(p.X.Scale,p.X.Offset+dt.X,p.Y.Scale,p.Y.Offset+dt.Y) end end)
+	if fn then h.MouseButton1Click:Connect(function() if not m then fn() end end) end
+end
+local tb=Instance.new("ImageButton",sg); tb.Size,tb.Position,tb.BackgroundColor3,tb.Image,tb.ScaleType=UDim2.fromOffset(52,52),UDim2.new(0,10,0.5,-130),Color3.fromRGB(16,23,38),LOGO,Enum.ScaleType.Fit; cr(tb,12); local ts=sk(tb,Color3.fromRGB(56,189,248),2)
+local w=Instance.new("Frame",sg); w.Size,w.Position,w.BackgroundColor3=UDim2.fromOffset(220,165),UDim2.new(0.5,-110,0.5,-82),Color3.fromRGB(10,14,23); cr(w,12); sk(w,Color3.fromRGB(37,99,235))
+local top=Instance.new("Frame",w); top.Size,top.BackgroundColor3=UDim2.new(1,0,0,34),Color3.fromRGB(16,23,38); cr(top,12)
+local img=Instance.new("ImageLabel",top); img.Size,img.Position,img.BackgroundTransparency,img.Image,img.ScaleType=UDim2.fromOffset(22,22),UDim2.fromOffset(6,6),1,LOGO,Enum.ScaleType.Fit
+local tl=Instance.new("TextLabel",top); tl.Size,tl.Position,tl.BackgroundTransparency,tl.Text,tl.TextXAlignment,tl.TextColor3,tl.Font,tl.TextSize=UDim2.new(1,-34,1,0),UDim2.fromOffset(32,0),1,"MaruCopy HUB",0,Color3.new(1,1,1),Enum.Font.GothamBold,13
+local function btn(t,y,f) local b=Instance.new("TextButton",w); b.Size,b.Position,b.BackgroundColor3,b.TextColor3,b.Font,b.TextSize,b.Text=UDim2.new(1,-16,0,34),UDim2.fromOffset(8,y),Color3.fromRGB(22,32,52),Color3.new(1,1,1),Enum.Font.GothamBold,12,t; cr(b,8); b.MouseButton1Click:Connect(function() f(b) end) end
+local function setFly(v) fly=v; local c=lp.Character; local r,h=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid"); if bv then bv:Destroy() end; if bg then bg:Destroy() end; if h then h.PlatformStand=v end; if v and r then bv,bg=Instance.new("BodyVelocity",r),Instance.new("BodyGyro",r); bv.MaxForce,bg.MaxTorque,bg.P=Vector3.one*1e5,Vector3.one*1e5,1e4 end end
+local function tog(b,v) b.Text,b.BackgroundColor3=(b.Text:split(" ")[1])..(v and " : ON" or " : OFF"),v and Color3.fromRGB(2,132,199) or Color3.fromRGB(22,32,52) end
+btn("Fly : OFF",42,function(b) setFly(not fly); tog(b,fly) end)
+btn("Noclip : OFF",82,function(b) nc=not nc; tog(b,nc) end)
+btn("Speed : 55 (+10)",122,function(b) sp=sp>=150 and 25 or sp+10; b.Text="Speed : "..sp.." (+10)" end)
+R.RenderStepped:Connect(function()
+	local c=lp.Character; local r,h,cam=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid"),workspace.CurrentCamera
+	if fly and r and h and bv and bg then local md,lk=h.MoveDirection,cam.CFrame.LookVector; bv.Velocity=md.Magnitude>0 and (md+Vector3.new(0,lk.Y*math.clamp(md:Dot(Vector3.new(lk.X,0,lk.Z).Unit),-1,1),0)).Unit*sp or Vector3.zero; bg.CFrame=CFrame.lookAt(r.Position,r.Position+lk) end
+	if nc and c then for _,p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end end
+end)
+local function vis(v) w.Visible,ts.Color=v,v and Color3.fromRGB(56,189,248) or Color3.fromRGB(71,85,105) end
+drag(tb,tb,function() vis(not w.Visible) end); drag(w,top)
+U.InputBegan:Connect(function(i,gp) if not gp and i.KeyCode==Enum.KeyCode.RightShift then vis(not w.Visible) end end)
