@@ -1,0 +1,595 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local Lighting = game:GetService("Lighting")
+
+local lp = Players.LocalPlayer
+local guiRoot = lp:WaitForChild("PlayerGui")
+local ASSET_ID = "124104100177011"
+local LOGO_LIST = {
+	"rbxassetid://" .. ASSET_ID,
+	"rbxthumb://type=Asset&id=" .. ASSET_ID .. "&w=420&h=420",
+	"rbxthumb://type=Asset&id=" .. ASSET_ID .. "&w=250&h=250",
+}
+
+if guiRoot:FindFirstChild("MaruCopyHUB") then
+	guiRoot.MaruCopyHUB:Destroy()
+end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "MaruCopyHUB"
+sg.ResetOnSpawn = false
+sg.IgnoreGuiInset = true
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+sg.Parent = guiRoot
+
+local function round(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 8)
+	c.Parent = obj
+end
+
+local function stroke(obj, col, t)
+	local s = Instance.new("UIStroke")
+	s.Color = col
+	s.Thickness = t or 1
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = obj
+	return s
+end
+
+local function bindLogo(img)
+	img.Image = LOGO_LIST[1]
+	task.spawn(function()
+		for i = 2, #LOGO_LIST do
+			task.wait(0.9)
+			if not img.Parent then return end
+			if not img.IsLoaded then img.Image = LOGO_LIST[i] end
+		end
+	end)
+end
+
+local function clickFx(btn)
+	btn.ClipsDescendants = true
+	local ring = Instance.new("Frame")
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromOffset(8, 8)
+	ring.BackgroundColor3 = Color3.fromRGB(125, 211, 252)
+	ring.BackgroundTransparency = 0.45
+	ring.ZIndex = (btn.ZIndex or 1) + 5
+	ring.Parent = btn
+	round(ring, 999)
+
+	local tw = TweenService:Create(ring, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.fromScale(2.5, 2.5),
+		BackgroundTransparency = 1,
+	})
+	tw:Play()
+	tw.Completed:Connect(function()
+		if ring.Parent then ring:Destroy() end
+	end)
+end
+
+local function makeDraggable(frame, handle, onTap)
+	local dragging, moved = false, false
+	local startPos, startFramePos = Vector2.zero, frame.Position
+
+	handle.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			dragging = true
+			moved = false
+			startPos = input.Position
+			startFramePos = frame.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then return end
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+			local delta = input.Position - startPos
+			if delta.Magnitude > 8 then moved = true end
+			frame.Position = UDim2.new(
+				startFramePos.X.Scale,
+				startFramePos.X.Offset + delta.X,
+				startFramePos.Y.Scale,
+				startFramePos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			if dragging and not moved and onTap then onTap() end
+			dragging = false
+		end
+	end)
+end
+
+-- ปุ่มลอยเปิด/ปิด
+local floatBtn = Instance.new("ImageButton")
+floatBtn.Size = UDim2.fromOffset(58, 58)
+floatBtn.Position = UDim2.new(0, 18, 0.5, -29)
+floatBtn.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+floatBtn.ScaleType = Enum.ScaleType.Fit
+floatBtn.Parent = sg
+round(floatBtn, 14)
+stroke(floatBtn, Color3.fromRGB(56, 189, 248), 2)
+bindLogo(floatBtn)
+
+-- หน้าต่างหลักตรงกลาง (รองรับเอฟเฟกต์คลี่กระดาษ)
+local FULL_SIZE = UDim2.fromOffset(680, 410)
+local FULL_POS = UDim2.new(0.5, -340, 0.5, -205)
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(24, 410)
+main.Position = UDim2.new(0.5, -12, 0.5, -205)
+main.BackgroundColor3 = Color3.fromRGB(14, 19, 30)
+main.ClipsDescendants = true
+main.Visible = false
+main.Parent = sg
+round(main, 12)
+stroke(main, Color3.fromRGB(56, 189, 248), 1.5)
+
+-- แถบเส้นพับกระดาษวิ่งตอนคลี่
+local crease = Instance.new("Frame")
+crease.Size = UDim2.new(0, 4, 1, 0)
+crease.Position = UDim2.new(0, 0, 0, 0)
+crease.BackgroundColor3 = Color3.fromRGB(186, 230, 253)
+crease.BackgroundTransparency = 0.25
+crease.ZIndex = 20
+crease.Parent = main
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 48)
+header.BackgroundColor3 = Color3.fromRGB(20, 27, 43)
+header.Parent = main
+round(header, 12)
+
+local logoMini = Instance.new("ImageLabel")
+logoMini.Size = UDim2.fromOffset(34, 34)
+logoMini.Position = UDim2.fromOffset(10, 7)
+logoMini.BackgroundColor3 = Color3.fromRGB(11, 15, 23)
+logoMini.ScaleType = Enum.ScaleType.Fit
+logoMini.Parent = header
+round(logoMini, 8)
+bindLogo(logoMini)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.fromOffset(145, 48)
+titleLbl.Position = UDim2.fromOffset(50, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "MaruCopy HUB"
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.TextColor3 = Color3.fromRGB(248, 250, 252)
+titleLbl.Font = Enum.Font.GothamBlack
+titleLbl.TextSize = 14
+titleLbl.Parent = header
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.fromOffset(34, 30)
+closeBtn.Position = UDim2.new(1, -44, 0.5, -15)
+closeBtn.BackgroundColor3 = Color3.fromRGB(127, 29, 29)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 13
+closeBtn.Parent = header
+round(closeBtn, 7)
+
+local tabHolder = Instance.new("ScrollingFrame")
+tabHolder.Size = UDim2.new(1, -252, 1, -10)
+tabHolder.Position = UDim2.fromOffset(192, 5)
+tabHolder.BackgroundTransparency = 1
+tabHolder.ScrollBarThickness = 2
+tabHolder.CanvasSize = UDim2.fromOffset(560, 0)
+tabHolder.Parent = header
+
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+tabLayout.Parent = tabHolder
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -20, 1, -62)
+content.Position = UDim2.fromOffset(10, 54)
+content.BackgroundTransparency = 1
+content.Parent = main
+
+local tabNames = { "สถานะหลัก", "ทั่วไป", "การเคลื่อนที่", "ภาพ & กล้อง", "คิวทั้งเซิฟ" }
+local tabBtns, pages = {}, {}
+
+for i, name in ipairs(tabNames) do
+	local tb = Instance.new("TextButton")
+	tb.Size = UDim2.fromOffset(104, 32)
+	tb.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+	tb.Text = name
+	tb.TextColor3 = Color3.fromRGB(226, 232, 240)
+	tb.Font = Enum.Font.GothamBold
+	tb.TextSize = 11
+	tb.Parent = tabHolder
+	round(tb, 7)
+	tabBtns[i] = tb
+
+	local pg = Instance.new("ScrollingFrame")
+	pg.Size = UDim2.fromScale(1, 1)
+	pg.BackgroundTransparency = 1
+	pg.ScrollBarThickness = 4
+	pg.CanvasSize = UDim2.fromOffset(0, 420)
+	pg.Visible = (i == 1)
+	pg.Parent = content
+	pages[i] = pg
+end
+
+local function selectTab(idx)
+	for i = 1, #pages do
+		pages[i].Visible = (i == idx)
+		tabBtns[i].BackgroundColor3 = (i == idx) and Color3.fromRGB(37, 99, 235) or Color3.fromRGB(30, 41, 59)
+	end
+end
+
+for i, tb in ipairs(tabBtns) do
+	tb.MouseButton1Click:Connect(function()
+		clickFx(tb)
+		selectTab(i)
+	end)
+end
+
+-- ตัวแปรระบบ
+local flyEnabled, noclipEnabled, autoPlat, highJump, spinEnabled = false, false, false, false, false
+local fullbrightEnabled, hideCoreGui = false, false
+local speedVal, jumpVal, fovVal = 55, 85, 70
+local bv, bg, plat
+local savedLighting = {
+	Brightness = Lighting.Brightness,
+	ClockTime = Lighting.ClockTime,
+	FogEnd = Lighting.FogEnd,
+	GlobalShadows = Lighting.GlobalShadows,
+}
+
+local function makeBtn(parent, text, x, y, w, col, cb)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.fromOffset(w, 40)
+	b.Position = UDim2.fromOffset(x, y)
+	b.BackgroundColor3 = col
+	b.Text = text
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 12
+	b.Parent = parent
+	round(b, 8)
+	stroke(b, Color3.fromRGB(51, 65, 85), 1)
+	b.MouseButton1Click:Connect(function()
+		clickFx(b)
+		cb(b)
+	end)
+	return b
+end
+
+local function setFly(on)
+	flyEnabled = on
+	local char = lp.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if bv then bv:Destroy(); bv = nil end
+	if bg then bg:Destroy(); bg = nil end
+	if hum then hum.PlatformStand = on end
+	if on and root then
+		bv = Instance.new("BodyVelocity")
+		bv.MaxForce = Vector3.one * 1e5
+		bv.Parent = root
+		bg = Instance.new("BodyGyro")
+		bg.MaxTorque = Vector3.one * 1e5
+		bg.P = 1e4
+		bg.Parent = root
+	end
+end
+
+-- แท็บ 1: สถานะหลัก
+local statusCard = Instance.new("TextLabel")
+statusCard.Size = UDim2.new(1, -20, 0, 74)
+statusCard.Position = UDim2.fromOffset(10, 10)
+statusCard.BackgroundColor3 = Color3.fromRGB(17, 24, 39)
+statusCard.Text = "ผู้เล่น: " .. lp.DisplayName .. " (@" .. lp.Name .. ")\nPlaceId: " .. tostring(game.PlaceId) .. "\nFPS: -- | Ping: --"
+statusCard.TextColor3 = Color3.fromRGB(186, 230, 253)
+statusCard.Font = Enum.Font.GothamMedium
+statusCard.TextSize = 12
+statusCard.Parent = pages[1]
+round(statusCard, 8)
+stroke(statusCard, Color3.fromRGB(37, 99, 235), 1)
+
+makeBtn(pages[1], "ก๊อปปี้ JobId เซิร์ฟเวอร์", 10, 98, 210, Color3.fromRGB(37, 99, 235), function(b)
+	if setclipboard then
+		pcall(setclipboard, tostring(game.JobId))
+		b.Text = "ก๊อปปี้ JobId แล้ว!"
+	end
+end)
+
+makeBtn(pages[1], "รีเซ็ตตัวละคร (Respawn)", 230, 98, 210, Color3.fromRGB(180, 83, 9), function()
+	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.Health = 0 end
+end)
+
+makeBtn(pages[1], "รีเซ็ตทุกฟีเจอร์", 10, 148, 430, Color3.fromRGB(51, 65, 85), function()
+	setFly(false)
+	noclipEnabled, autoPlat, highJump, spinEnabled, fullbrightEnabled = false, false, false, false, false
+	if plat then plat:Destroy(); plat = nil end
+	Lighting.Brightness = savedLighting.Brightness
+	Lighting.ClockTime = savedLighting.ClockTime
+	Lighting.FogEnd = savedLighting.FogEnd
+	Lighting.GlobalShadows = savedLighting.GlobalShadows
+	if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = 70 end
+end)
+
+-- แท็บ 2: ทั่วไป
+makeBtn(pages[2], "โหมดกัน AFK (Anti-AFK): เปิดแล้ว", 10, 12, 310, Color3.fromRGB(15, 118, 110), function(b)
+	b.Text = "โหมดกัน AFK (Anti-AFK): ทำงานอยู่"
+end)
+lp.Idled:Connect(function()
+	local vu = game:GetService("VirtualUser")
+	pcall(function()
+		vu:CaptureController()
+		vu:ClickButton2(Vector2.zero)
+	end)
+end)
+
+makeBtn(pages[2], "ซ่อน UI เกมหลัก: ปิด", 10, 62, 310, Color3.fromRGB(30, 41, 59), function(b)
+	hideCoreGui = not hideCoreGui
+	pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, not hideCoreGui) end)
+	b.Text = hideCoreGui and "ซ่อน UI เกมหลัก: เปิด" or "ซ่อน UI เกมหลัก: ปิด"
+end)
+
+makeBtn(pages[2], "ดึงกล้องกลับตัวเรา", 10, 112, 310, Color3.fromRGB(30, 41, 59), function()
+	local cam = workspace.CurrentCamera
+	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+	if cam and hum then cam.CameraSubject = hum; cam.CameraType = Enum.CameraType.Custom end
+end)
+
+-- แท็บ 3: การเคลื่อนที่
+makeBtn(pages[3], "โหมดบิน (Fly): ปิด", 10, 12, 210, Color3.fromRGB(30, 41, 59), function(b)
+	setFly(not flyEnabled)
+	b.Text = flyEnabled and "โหมดบิน (Fly): เปิด" or "โหมดบิน (Fly): ปิด"
+	b.BackgroundColor3 = flyEnabled and Color3.fromRGB(2, 132, 199) or Color3.fromRGB(30, 41, 59)
+end)
+makeBtn(pages[3], "ทะลุกำแพง (Noclip): ปิด", 230, 12, 210, Color3.fromRGB(30, 41, 59), function(b)
+	noclipEnabled = not noclipEnabled
+	b.Text = noclipEnabled and "ทะลุกำแพง (Noclip): เปิด" or "ทะลุกำแพง (Noclip): ปิด"
+	b.BackgroundColor3 = noclipEnabled and Color3.fromRGB(2, 132, 199) or Color3.fromRGB(30, 41, 59)
+end)
+makeBtn(pages[3], "พื้นรองรับอัตโนมัติ: ปิด", 10, 62, 210, Color3.fromRGB(30, 41, 59), function(b)
+	autoPlat = not autoPlat
+	if not autoPlat and plat then plat:Destroy(); plat = nil end
+	b.Text = autoPlat and "พื้นรองรับอัตโนมัติ: เปิด" or "พื้นรองรับอัตโนมัติ: ปิด"
+end)
+makeBtn(pages[3], "กระโดดสูง (High Jump): ปิด", 230, 62, 210, Color3.fromRGB(30, 41, 59), function(b)
+	highJump = not highJump
+	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.UseJumpPower = true; hum.JumpPower = highJump and jumpVal or 50 end
+	b.Text = highJump and "กระโดดสูง (High Jump): เปิด" or "กระโดดสูง (High Jump): ปิด"
+end)
+makeBtn(pages[3], "หมุนตัวอัตโนมัติ (Spin): ปิด", 10, 112, 210, Color3.fromRGB(30, 41, 59), function(b)
+	spinEnabled = not spinEnabled
+	b.Text = spinEnabled and "หมุนตัวอัตโนมัติ (Spin): เปิด" or "หมุนตัวอัตโนมัติ (Spin): ปิด"
+end)
+makeBtn(pages[3], "เพิ่มความเร็ว (+15): " .. speedVal, 230, 112, 210, Color3.fromRGB(37, 99, 235), function(b)
+	speedVal = speedVal >= 180 and 35 or speedVal + 15
+	b.Text = "เพิ่มความเร็ว (+15): " .. speedVal
+end)
+
+-- แท็บ 4: ภาพ & กล้อง
+makeBtn(pages[4], "ไฟสว่างทั้งแมพ (Fullbright): ปิด", 10, 12, 240, Color3.fromRGB(30, 41, 59), function(b)
+	fullbrightEnabled = not fullbrightEnabled
+	if fullbrightEnabled then
+		Lighting.Brightness = 3
+		Lighting.ClockTime = 14
+		Lighting.FogEnd = 1e6
+		Lighting.GlobalShadows = false
+	else
+		Lighting.Brightness = savedLighting.Brightness
+		Lighting.ClockTime = savedLighting.ClockTime
+		Lighting.FogEnd = savedLighting.FogEnd
+		Lighting.GlobalShadows = savedLighting.GlobalShadows
+	end
+	b.Text = fullbrightEnabled and "ไฟสว่างทั้งแมพ: เปิด" or "ไฟสว่างทั้งแมพ: ปิด"
+end)
+makeBtn(pages[4], "สลับมุมกล้อง FOV (70 / 100 / 120)", 10, 62, 240, Color3.fromRGB(37, 99, 235), function(b)
+	fovVal = (fovVal == 70 and 100) or (fovVal == 100 and 120) or 70
+	if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = fovVal end
+	b.Text = "FOV ปัจจุบัน: " .. tostring(fovVal)
+end)
+
+-- แท็บ 5: คิวทั้งเซิฟ
+local queue, qRunning, qPaused, qIdx = {}, false, false, 1
+local hideLocal = false
+local hiddenCache = {}
+
+local qStatus = Instance.new("TextLabel")
+qStatus.Size = UDim2.new(1, -20, 0, 32)
+qStatus.Position = UDim2.fromOffset(10, 8)
+qStatus.BackgroundColor3 = Color3.fromRGB(17, 24, 39)
+qStatus.Text = "สถานะคิว: รอโหลดรายชื่อ"
+qStatus.TextColor3 = Color3.fromRGB(125, 211, 252)
+qStatus.Font = Enum.Font.GothamBold
+qStatus.TextSize = 12
+qStatus.Parent = pages[5]
+round(qStatus, 8)
+
+local listBox = Instance.new("ScrollingFrame")
+listBox.Size = UDim2.fromOffset(330, 310)
+listBox.Position = UDim2.fromOffset(10, 48)
+listBox.BackgroundColor3 = Color3.fromRGB(15, 20, 30)
+listBox.ScrollBarThickness = 4
+listBox.Parent = pages[5]
+round(listBox, 8)
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 4)
+listLayout.Parent = listBox
+
+local function refreshQueue()
+	for _, ch in ipairs(listBox:GetChildren()) do
+		if ch:IsA("TextLabel") then ch:Destroy() end
+	end
+	queue = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= lp then table.insert(queue, pl) end
+	end
+	qIdx = 1
+	for i, pl in ipairs(queue) do
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -8, 0, 26)
+		lbl.BackgroundColor3 = Color3.fromRGB(24, 32, 48)
+		lbl.Text = "  " .. i .. ". " .. pl.DisplayName .. " (@" .. pl.Name .. ")"
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextColor3 = Color3.fromRGB(226, 232, 240)
+		lbl.Font = Enum.Font.GothamMedium
+		lbl.TextSize = 11
+		lbl.Parent = listBox
+		round(lbl, 6)
+	end
+	listBox.CanvasSize = UDim2.fromOffset(0, #queue * 30)
+	qStatus.Text = "สถานะคิว: โหลดแล้ว (" .. #queue .. " คน)"
+end
+
+local function toggleHideOthers(on)
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= lp and pl.Character then
+			for _, d in ipairs(pl.Character:GetDescendants()) do
+				if d:IsA("BasePart") then
+					if on then
+						if hiddenCache[d] == nil then hiddenCache[d] = d.LocalTransparencyModifier end
+						d.LocalTransparencyModifier = 1
+					elseif hiddenCache[d] ~= nil then
+						d.LocalTransparencyModifier = hiddenCache[d]
+					end
+				end
+			end
+		end
+	end
+end
+
+makeBtn(pages[5], "รีเฟรชคิวทั้งเซิฟ", 352, 48, 298, Color3.fromRGB(37, 99, 235), refreshQueue)
+makeBtn(pages[5], "เริ่มวนคิว + ลองชน/ดีด", 352, 94, 298, Color3.fromRGB(2, 132, 199), function(b)
+	if #queue == 0 then refreshQueue() end
+	qPaused = false
+	if qRunning then return end
+	qRunning = true
+	b.Text = "กำลังวนคิว..."
+	task.spawn(function()
+		while qRunning and qIdx <= #queue do
+			if qPaused then
+				qStatus.Text = "สถานะคิว: พักชั่วคราว"
+				task.wait(0.25)
+			else
+				local target = queue[qIdx]
+				local tRoot = target and target.Parent and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+				local myRoot = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+				if tRoot and myRoot then
+					qStatus.Text = "วนคิว: " .. target.DisplayName .. " (" .. qIdx .. "/" .. #queue .. ")"
+					local oldV = myRoot.AssemblyLinearVelocity
+					myRoot.CFrame = tRoot.CFrame * CFrame.new(0, 0, 2.5)
+					myRoot.AssemblyLinearVelocity = (tRoot.CFrame.LookVector + Vector3.new(0, 0.35, 0)).Unit * 150
+					task.wait(0.2)
+					if myRoot.Parent then myRoot.AssemblyLinearVelocity = oldV end
+				end
+				qIdx += 1
+				task.wait(0.8)
+			end
+		end
+		qRunning = false
+		b.Text = "เริ่มวนคิว + ลองชน/ดีด"
+		qStatus.Text = "สถานะคิว: เสร็จสิ้น"
+	end)
+end)
+makeBtn(pages[5], "ซ่อนเป้าในจอเรา: ปิด", 352, 140, 298, Color3.fromRGB(51, 65, 85), function(b)
+	hideLocal = not hideLocal
+	b.Text = hideLocal and "ซ่อนเป้าในจอเรา: เปิด" or "ซ่อนเป้าในจอเรา: ปิด"
+	toggleHideOthers(hideLocal)
+end)
+makeBtn(pages[5], "เตะคนอื่น (Client ทำไม่ได้)", 352, 186, 298, Color3.fromRGB(127, 29, 29), function()
+	qStatus.Text = "แจ้งเตือน: Client เตะคนอื่นออกเซิร์ฟไม่ได้"
+end)
+makeBtn(pages[5], "ย้ายเซิร์ฟเวอร์ใหม่ (Hop)", 352, 232, 298, Color3.fromRGB(15, 118, 110), function()
+	pcall(function() TeleportService:Teleport(game.PlaceId, lp) end)
+end)
+makeBtn(pages[5], "เตะเฉพาะตัวเราออก", 352, 278, 298, Color3.fromRGB(153, 27, 27), function()
+	lp:Kick("ออกจากเซิร์ฟเวอร์ตามคำสั่ง MaruCopy HUB")
+end)
+
+refreshQueue()
+
+-- อัปเดต FPS / Ping + ฟิสิกส์
+local frames, acc = 0, 0
+RunService.RenderStepped:Connect(function(dt)
+	frames += 1
+	acc += dt
+	if acc >= 0.6 then
+		local fps = math.floor(frames / acc)
+		local ping = 0
+		pcall(function()
+			ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+		end)
+		statusCard.Text = "ผู้เล่น: " .. lp.DisplayName .. " (@" .. lp.Name .. ")\nPlaceId: " .. tostring(game.PlaceId) .. "\nFPS: " .. fps .. " | Ping: " .. ping .. " ms"
+		frames, acc = 0, 0
+	end
+
+	local char = lp.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local cam = workspace.CurrentCamera
+
+	if flyEnabled and root and hum and bv and bg and cam then
+		local md = hum.MoveDirection
+		local lk = cam.CFrame.LookVector
+		bv.Velocity = md.Magnitude > 0 and (md + Vector3.new(0, lk.Y * 0.5, 0)).Unit * speedVal or Vector3.zero
+		bg.CFrame = CFrame.lookAt(root.Position, root.Position + lk)
+	elseif hum and not flyEnabled then
+		hum.WalkSpeed = math.max(16, speedVal * 0.35)
+	end
+
+	if spinEnabled and root then
+		root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(14), 0)
+	end
+
+	if noclipEnabled and char then
+		for _, p in ipairs(char:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanCollide = false end
+		end
+	end
+
+	if autoPlat and root then
+		if not plat then
+			plat = Instance.new("Part")
+			plat.Size = Vector3.new(8, 1, 8)
+			plat.Anchored = true
+			plat.Transparency = 0.6
+			plat.Material = Enum.Material.Neon
+			plat.Color = Color3.fromRGB(37, 99, 235)
+			plat.Parent = workspace
+		end
+		plat.Position = root.Position - Vector3.new(0, 3.6, 0)
+	end
+end)
+
+-- เอฟเฟกต์เปิด/ปิดแบบคลี่กระดาษ
+local animToken = 0
+local function setVisible(v)
+	animToken += 1
+	local token = animToken
+	clickFx(floatBtn)
+
+	if v then
+		main.Size = UDim2.fromOffset(24, 410)
+		main.Position = UDim2.new(0.5, -12, 0.5, -205)
+		crease.Position = UDim2.new(0, 0, 0, 0)
+		crease.BackgroundTransparency = 0.2
+		main.Visible = true
+
+		local twSize = TweenService:Create(main, TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			
